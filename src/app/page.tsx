@@ -1,63 +1,160 @@
-import Image from "next/image";
+'use client';
+
+import React, { useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Sidebar } from '@/components/Sidebar';
+import { UploadZone } from '@/components/UploadZone';
+import { TileProcessor } from '@/components/TileProcessor';
+import { LiveConsole } from '@/components/LiveConsole';
+import { useFoundry, FoundrySettings } from '@/hooks/useFoundry';
+import { Play, RotateCcw, Box, ArrowRight, Activity } from 'lucide-react';
 
 export default function Home() {
+  const [settings, setSettings] = useState<FoundrySettings>({
+    tileSize: 512,
+    overlap: 32,
+    aiModel: 'Nano Banana v2',
+    vectorEngine: 'Stitch-X Pro'
+  });
+
+  const { status, logs, progress, processedTiles, startPipeline, reset } = useFoundry();
+  const [hasFile, setHasFile] = useState(false);
+
+  const handleUpload = (file: File) => {
+    setHasFile(true);
+  };
+
+  const isIdle = status === 'Idle';
+  const isComplete = status === 'Complete';
+  const isRunning = !isIdle && !isComplete;
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <div className="flex h-screen bg-background overflow-hidden selection:bg-blue-500/30">
+      <Sidebar settings={settings} setSettings={setSettings} disabled={isRunning} />
+      
+      <main className="flex-1 flex flex-col relative overflow-hidden">
+        {/* Top Header */}
+        <header className="h-16 border-b border-border-subtle flex items-center justify-between px-8 bg-black/20 backdrop-blur-md z-10">
+          <div className="flex items-center gap-6">
+            <div className="flex items-center gap-2">
+              <Activity size={16} className={isRunning ? 'text-blue-500 animate-pulse' : 'text-zinc-600'} />
+              <span className="text-xs font-semibold uppercase tracking-widest text-zinc-500">Pipeline Status</span>
+            </div>
+            <div className="h-4 w-[1px] bg-zinc-800" />
+            <div className="flex items-center gap-3">
+              <span className={`text-sm font-medium transition-colors ${isRunning ? 'text-blue-400' : isComplete ? 'text-emerald-400' : 'text-zinc-500'}`}>
+                {status}
+              </span>
+              {isRunning && (
+                <div className="w-32 h-1 bg-zinc-900 rounded-full overflow-hidden">
+                  <motion.div 
+                    className="h-full bg-blue-500" 
+                    initial={{ width: 0 }}
+                    animate={{ width: `${progress}%` }}
+                  />
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            {!isComplete ? (
+              <button
+                onClick={() => startPipeline(settings)}
+                disabled={!hasFile || isRunning}
+                className={`flex items-center gap-2 px-5 py-2 rounded-lg text-sm font-semibold transition-all ${
+                  hasFile && !isRunning
+                    ? 'bg-blue-600 hover:bg-blue-500 text-white shadow-[0_0_20px_rgba(37,99,235,0.3)]'
+                    : 'bg-zinc-900 text-zinc-500 cursor-not-allowed'
+                }`}
+              >
+                <Play size={14} fill="currentColor" />
+                <span>Initialize Pipeline</span>
+              </button>
+            ) : (
+              <button
+                onClick={() => { setHasFile(false); reset(); }}
+                className="flex items-center gap-2 px-5 py-2 rounded-lg text-sm font-semibold bg-zinc-800 hover:bg-zinc-700 text-white transition-all"
+              >
+                <RotateCcw size={14} />
+                <span>Reset Project</span>
+              </button>
+            )}
+          </div>
+        </header>
+
+        {/* Dashboard Content */}
+        <div className="flex-1 overflow-y-auto p-10 flex flex-col gap-10 scrollbar-hide">
+          <AnimatePresence mode="wait">
+            {!hasFile ? (
+              <div className="flex-1 flex items-center justify-center">
+                <UploadZone onUpload={handleUpload} disabled={false} />
+              </div>
+            ) : (
+              <motion.div
+                key="dashboard"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                className="grid grid-cols-1 lg:grid-cols-2 gap-10 items-start"
+              >
+                <div className="space-y-10">
+                  <div className="glass-card rounded-2xl p-8 border border-border-subtle overflow-hidden relative group">
+                    <div className="absolute top-0 right-0 p-4">
+                      <Box size={40} className="text-zinc-800 group-hover:text-zinc-700 transition-colors" />
+                    </div>
+                    <h2 className="text-2xl font-bold mb-2">Workspace Alpha</h2>
+                    <p className="text-zinc-500 text-sm mb-6 max-w-sm">
+                      Distributed rendering active. High-precision vector stitching enabled via {settings.vectorEngine}.
+                    </p>
+                    <div className="flex items-center gap-4">
+                      <div className="px-3 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-[10px] font-bold text-zinc-400 uppercase tracking-wider">
+                        Layer 01: Master
+                      </div>
+                      <div className="px-3 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-[10px] font-bold text-zinc-400 uppercase tracking-wider">
+                        SVG-X Path
+                      </div>
+                    </div>
+                  </div>
+
+                  <TileProcessor processedTiles={processedTiles} status={status} />
+                </div>
+
+                <div className="space-y-10 lg:sticky lg:top-0">
+                   <div className="glass-card rounded-2xl p-8 border border-border-subtle">
+                      <h3 className="text-sm font-medium text-zinc-500 uppercase tracking-widest mb-6">Engine Summary</h3>
+                      <div className="space-y-4">
+                        {[
+                          { label: 'Neural Resolution', value: '4x Super-Sampling' },
+                          { label: 'Symmetry Lock', value: 'Enabled' },
+                          { label: 'Edge Refinement', value: 'Deep Flow v4' },
+                          { label: 'Pipeline Auth', value: 'Verified (SHA-256)' }
+                        ].map((item, i) => (
+                          <div key={i} className="flex justify-between items-center py-2 border-b border-zinc-900 last:border-0">
+                            <span className="text-sm text-zinc-400">{item.label}</span>
+                            <span className="text-sm font-mono text-zinc-300">{item.value}</span>
+                          </div>
+                        ))}
+                      </div>
+                   </div>
+
+                   <div className="flex items-center justify-center p-8 rounded-2xl border border-dashed border-zinc-800">
+                      <div className="text-center">
+                        <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-zinc-900 mb-4">
+                          <ArrowRight size={20} className="text-zinc-600" />
+                        </div>
+                        <p className="text-sm text-zinc-500 italic">Advanced settings available in global config.</p>
+                      </div>
+                   </div>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+
+        {/* Console at bottom */}
+        <div className="p-8 pt-0">
+          <LiveConsole logs={logs} />
         </div>
       </main>
     </div>
