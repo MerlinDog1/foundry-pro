@@ -20,38 +20,61 @@ export const useFoundry = () => {
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [progress, setProgress] = useState(0);
   const [processedTiles, setProcessedTiles] = useState<number[]>([]);
+  const [resultUrl, setResultUrl] = useState<string | null>(null);
   
   const addLog = useCallback((message: string, type: LogEntry['type'] = 'info') => {
     const timestamp = new Date().toLocaleTimeString([], { hour12: false });
     setLogs(prev => [...prev, { timestamp, message, type }].slice(-100));
   }, []);
 
-  const startPipeline = useCallback(async (settings: FoundrySettings) => {
+  const startPipeline = useCallback(async (settings: FoundrySettings, file: File) => {
     setStatus('Slicing');
-    addLog('Teto: Initializing slice...', 'info');
-    setProgress(10);
-    
-    await new Promise(r => setTimeout(r, 1500));
-    addLog(`Teto: Slicing complete. Target size: ${settings.tileSize}px`, 'success');
-    
-    setStatus('Processing');
-    setProgress(20);
-    
-    const tileCount = 12;
-    for (let i = 0; i < tileCount; i++) {
-      addLog(`Teto: Redrawing tile_${Math.floor(i/3)}_${i%3} via ${settings.aiModel}...`, 'info');
-      setProcessedTiles(prev => [...prev, i]);
-      setProgress(20 + ((i + 1) / tileCount) * 60);
-      await new Promise(r => setTimeout(r, 800));
+    setLogs([]);
+    setProcessedTiles([]);
+    setProgress(0);
+
+    const formData = new FormData();
+    formData.append('image', file);
+    formData.append('tileSize', settings.tileSize.toString());
+    formData.append('overlap', settings.overlap.toString());
+    formData.append('vectorEngine', settings.vectorEngine);
+
+    try {
+      const response = await fetch('/api/process', {
+        method: 'POST',
+        body: formData,
+      });
+
+      if (!response.body) throw new Error('No response body');
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+
+        const chunk = decoder.decode(value, { stream: true });
+        const lines = chunk.split('\n').filter(Boolean);
+
+        for (const line of lines) {
+          const data = JSON.parse(line);
+          if (data.message === 'Complete') {
+            setStatus('Complete');
+            setProgress(100);
+            setResultUrl(data.resultUrl);
+            addLog('Foundry Pro: Pipeline completed successfully.', 'success');
+          } else {
+            addLog(data.message, data.type);
+            // Increment progress for each log entry just for visual feedback
+            setProgress(prev => Math.min(prev + 5, 95));
+          }
+        }
+      }
+    } catch (error: any) {
+      addLog(`Error: ${error.message}`, 'error');
+      setStatus('Idle');
     }
-    
-    setStatus('Stitching');
-    addLog('Teto: Reassembling tiles using Nano Banana...', 'info');
-    await new Promise(r => setTimeout(r, 2000));
-    
-    setStatus('Complete');
-    setProgress(100);
-    addLog('Foundry Pro: Pipeline completed successfully.', 'success');
   }, [addLog]);
 
   const reset = useCallback(() => {
@@ -66,6 +89,7 @@ export const useFoundry = () => {
     logs,
     progress,
     processedTiles,
+    resultUrl,
     startPipeline,
     reset
   };

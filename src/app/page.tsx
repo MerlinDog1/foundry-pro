@@ -18,10 +18,10 @@ export default function Home() {
   });
 
   const { status, logs, progress, processedTiles, startPipeline, reset } = useFoundry();
-  const [hasFile, setHasFile] = useState(false);
+  const [file, setFile] = useState<File | null>(null);
 
-  const handleUpload = (file: File) => {
-    setHasFile(true);
+  const handleUpload = (f: File) => {
+    setFile(f);
   };
 
   const isIdle = status === 'Idle';
@@ -60,10 +60,10 @@ export default function Home() {
           <div className="flex items-center gap-3">
             {!isComplete ? (
               <button
-                onClick={() => startPipeline(settings)}
-                disabled={!hasFile || isRunning}
+                onClick={() => file && startPipeline(settings, file)}
+                disabled={!file || isRunning}
                 className={`flex items-center gap-2 px-5 py-2 rounded-lg text-sm font-semibold transition-all ${
-                  hasFile && !isRunning
+                  file && !isRunning
                     ? 'bg-blue-600 hover:bg-blue-500 text-white shadow-[0_0_20px_rgba(37,99,235,0.3)]'
                     : 'bg-zinc-900 text-zinc-500 cursor-not-allowed'
                 }`}
@@ -73,7 +73,7 @@ export default function Home() {
               </button>
             ) : (
               <button
-                onClick={() => { setHasFile(false); reset(); }}
+                onClick={() => { setFile(null); reset(); }}
                 className="flex items-center gap-2 px-5 py-2 rounded-lg text-sm font-semibold bg-zinc-800 hover:bg-zinc-700 text-white transition-all"
               >
                 <RotateCcw size={14} />
@@ -86,7 +86,7 @@ export default function Home() {
         {/* Dashboard Content */}
         <div className="flex-1 overflow-y-auto p-10 flex flex-col gap-10 scrollbar-hide">
           <AnimatePresence mode="wait">
-            {!hasFile ? (
+            {!file ? (
               <div className="flex-1 flex items-center justify-center">
                 <UploadZone onUpload={handleUpload} disabled={false} />
               </div>
@@ -121,22 +121,38 @@ export default function Home() {
                 </div>
 
                 <div className="space-y-10 lg:sticky lg:top-0">
-                   <div className="glass-card rounded-2xl p-8 border border-border-subtle">
-                      <h3 className="text-sm font-medium text-zinc-500 uppercase tracking-widest mb-6">Engine Summary</h3>
-                      <div className="space-y-4">
-                        {[
-                          { label: 'Neural Resolution', value: '4x Super-Sampling' },
-                          { label: 'Symmetry Lock', value: 'Enabled' },
-                          { label: 'Edge Refinement', value: 'Deep Flow v4' },
-                          { label: 'Pipeline Auth', value: 'Verified (SHA-256)' }
-                        ].map((item, i) => (
-                          <div key={i} className="flex justify-between items-center py-2 border-b border-zinc-900 last:border-0">
-                            <span className="text-sm text-zinc-400">{item.label}</span>
-                            <span className="text-sm font-mono text-zinc-300">{item.value}</span>
-                          </div>
-                        ))}
-                      </div>
-                   </div>
+                   {isComplete && resultUrl ? (
+                     <div className="glass-card rounded-2xl p-8 border border-emerald-500/30 bg-emerald-500/5">
+                        <h3 className="text-sm font-bold text-emerald-400 uppercase tracking-widest mb-6">Final Master SVG</h3>
+                        <div className="aspect-[3/4] bg-white rounded-xl overflow-hidden mb-6 flex items-center justify-center p-4 border border-zinc-200 shadow-inner">
+                           <img src={resultUrl} alt="Vector Result" className="max-w-full max-h-full object-contain" />
+                        </div>
+                        <a 
+                          href={resultUrl} 
+                          download="vector_master.svg"
+                          className="w-full flex items-center justify-center gap-2 py-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-bold transition-all shadow-lg"
+                        >
+                          Download Vector Master
+                        </a>
+                     </div>
+                   ) : (
+                     <div className="glass-card rounded-2xl p-8 border border-border-subtle">
+                        <h3 className="text-sm font-medium text-zinc-500 uppercase tracking-widest mb-6">Engine Summary</h3>
+                        <div className="space-y-4">
+                          {[
+                            { label: 'Neural Resolution', value: '4x Super-Sampling' },
+                            { label: 'Symmetry Lock', value: 'Enabled' },
+                            { label: 'Edge Refinement', value: 'Deep Flow v4' },
+                            { label: 'Pipeline Auth', value: 'Verified (SHA-256)' }
+                          ].map((item, i) => (
+                            <div key={i} className="flex justify-between items-center py-2 border-b border-zinc-900 last:border-0">
+                              <span className="text-sm text-zinc-400">{item.label}</span>
+                              <span className="text-sm font-mono text-zinc-300">{item.value}</span>
+                            </div>
+                          ))}
+                        </div>
+                     </div>
+                   )}
 
                    <div className="flex items-center justify-center p-8 rounded-2xl border border-dashed border-zinc-800">
                       <div className="text-center">
